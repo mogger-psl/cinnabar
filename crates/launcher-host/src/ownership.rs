@@ -223,25 +223,6 @@ pub fn check_and_record(
 /// Checks the license account with `client_id`, Cinnabar's app registration. `sign_in` replaces
 /// the stored account through a device code, which `on_code` shows. Blocks until the helper
 /// answers or `cancel` is set; every failure is unverifiable.
-#[cfg(all(feature = "test-license", debug_assertions))]
-pub fn check_account(
-    _layout: &InstallLayout,
-    _client_id: &str,
-    _sign_in: bool,
-    cancel: &AtomicBool,
-    _on_code: impl FnMut(&str, &str),
-) -> Finding {
-    if cancel.load(Ordering::Relaxed) {
-        return Finding::unverifiable("cancelled");
-    }
-
-    Finding {
-        check: Check::Verified,
-        reason: "test_mode".to_owned(),
-        account: "test-account".to_owned(),
-    }
-}
-
 pub fn check_account(
     layout: &InstallLayout,
     client_id: &str,
