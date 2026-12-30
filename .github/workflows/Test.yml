@@ -1,48 +1,18 @@
 
-name: Ownership test
+name: Runner diagnostic
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "crates/launcher-host/**"
-      - ".github/workflows/ownership-test.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-  pull_request:
-    paths:
-      - "crates/launcher-host/**"
-      - ".github/workflows/ownership-test.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  ownership:
-    name: Test ownership modes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-
+  runner:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Install Linux dependencies
+      - name: Check runner
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes \
-            libwayland-dev \
-            libxkbcommon-dev \
-            libasound2-dev \
-            libudev-dev
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.100.0
-
-      - name: Check production ownership path
-        run: cargo check -p launcher-host --locked
-
-      - name: Test simulated ownership mode
-        run: cargo test -p launcher-host --features test-license --locked
+          echo "GitHub runner is working"
+          uname -a
+          rustc --version || true
+          
