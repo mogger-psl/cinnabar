@@ -18,6 +18,7 @@ reads = [
 
 [features]
 test-support = []
+test-lisence = []
 
 [dependencies]
 base64 = "0.22"
