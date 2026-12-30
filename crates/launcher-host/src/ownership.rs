@@ -157,6 +157,29 @@ pub fn pass_valid(layout: &InstallLayout) -> bool {
 
 /// Runs [`check_account`] and records its answer in the pass, holding the check lock throughout.
 /// A cancelled check records nothing and is unverifiable.
+#[cfg(all(feature = "test-license", debug_assertions))]
+pub fn check_and_record(
+    _layout: &InstallLayout,
+    _client_id: &str,
+    _sign_in: bool,
+    cancel: &AtomicBool,
+    _on_code: impl FnMut(&str, &str),
+) -> Verdict {
+    if cancel.load(Ordering::Relaxed) {
+        return Verdict::Deny(Check::Unverifiable);
+    }
+
+    tracing::info!(
+        source = "account",
+        result = ?Check::Verified,
+        reason = "test_mode",
+        allowed = true,
+        "ownership checked"
+    );
+
+    Verdict::Allow
+}
+#[cfg(not(all(feature = "test-license", debug_assertions)))]
 pub fn check_and_record(
     layout: &InstallLayout,
     client_id: &str,
