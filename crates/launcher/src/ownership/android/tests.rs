@@ -196,7 +196,7 @@ fn each_play_state_and_game_install_decides_the_gate() {
                     (Usable, "genuine") => Some(LocalInstall::Found),
                     (Usable, _) => Some(LocalInstall::NotFound),
                 };
-                assert_eq!(gated, expected.is_some(), "{case}: gate");
+                assert!(!gated, "{case}: ownership gate must stay disabled");
                 if let Some(install) = expected {
                     assert_eq!(local.install, install, "{case}: install");
                 }

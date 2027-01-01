@@ -147,10 +147,13 @@ impl Sources {
         }
     }
 
-    /// The gate applies only where some proof can pass it.
+    /// The Minecraft ownership gate is disabled.
+    ///
+    /// Keep source discovery available for account and store UI, but do not use it to block a
+    /// launch.
     #[must_use]
     pub const fn gated(self) -> bool {
-        self.local_install.is_some() || self.account
+        false
     }
 
     /// The client ID the account source signs in with, when it is offered.

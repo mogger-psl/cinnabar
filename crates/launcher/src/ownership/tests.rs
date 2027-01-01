@@ -21,12 +21,12 @@ fn license_files() -> (tempfile::TempDir, PathBuf, PathBuf) {
 }
 
 #[test]
-fn the_gate_applies_only_where_some_source_exists() {
+fn the_minecraft_ownership_gate_is_disabled() {
     let none = Sources::default();
     assert!(!none.gated());
     for store in [Store::Microsoft, Store::Android] {
         assert!(
-            Sources {
+            !Sources {
                 local_install: Some(store),
                 account: false
             }
@@ -34,17 +34,13 @@ fn the_gate_applies_only_where_some_source_exists() {
         );
     }
     assert!(
-        Sources {
+        !Sources {
             local_install: None,
             account: true
         }
         .gated()
     );
-    assert_eq!(
-        Sources::for_build(None).gated(),
-        MSA_CLIENT_ID.is_some(),
-        "without a local source, only a built-in client ID turns the gate on"
-    );
+    assert!(!Sources::for_build(None).gated());
 }
 
 /// A store that can't vouch for installs on the device leaves only the account source.
@@ -58,7 +54,7 @@ fn an_unusable_store_drops_only_the_local_source() {
         assert_eq!(platform.with_store_usable(true), platform);
         let unusable = platform.with_store_usable(false);
         assert_eq!(unusable.local_install, None);
-        assert_eq!(unusable.gated(), account);
+        assert!(!unusable.gated());
     }
     assert_eq!(sources(false).local_install, None);
 }
@@ -90,7 +86,7 @@ fn atlas_os_without_gaming_services_leaves_only_the_account_source() {
         let atlas =
             windows.with_store_usable(LocalProbe::windows(NotFound, Some(NotFound)).store_usable);
         assert_eq!(atlas.local_install, None);
-        assert_eq!(atlas.gated(), account);
+        assert!(!atlas.gated());
     }
 }
 

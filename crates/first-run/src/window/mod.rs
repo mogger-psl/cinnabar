@@ -16,9 +16,7 @@ use super::screen::{Action, Screen};
 use launcher::install_layout::InstallLayout;
 
 pub const SETUP_FLAG: &str = "--first-run-setup";
-/// Follows [`SETUP_FLAG`] when the ownership gate must run before any preparation.
-const VERIFY_FLAG: &str = "--verify-ownership";
-/// Follows [`VERIFY_FLAG`] when the launch brings its own carriers, so nothing is prepared.
+/// Follows [`SETUP_FLAG`] when nothing is prepared.
 const GATE_ONLY_FLAG: &str = "--ownership-only";
 const EXIT_QUIT: i32 = 3;
 /// No window could open; the parent falls back to native dialogs.
@@ -66,11 +64,8 @@ pub(super) fn run_in_child(plan: Plan) -> ChildOutcome {
     };
     let mut command = Command::new(executable);
     command.arg(SETUP_FLAG);
-    if plan.verify {
-        command.arg(VERIFY_FLAG);
-        if !plan.prepare {
-            command.arg(GATE_ONLY_FLAG);
-        }
+    if !plan.prepare {
+        command.arg(GATE_ONLY_FLAG);
     }
     match command.status() {
         Ok(status) => outcome(status.code()),
@@ -115,7 +110,7 @@ pub fn run_setup_process() -> i32 {
     let updating = super::updating(&layout);
     let flags: Vec<_> = std::env::args().skip(2).collect();
     let plan = Plan {
-        verify: flags.iter().any(|arg| arg == VERIFY_FLAG),
+        verify: false,
         prepare: !flags.iter().any(|arg| arg == GATE_ONLY_FLAG),
     };
     let logo = bootstrap_ui::decode_logo();

@@ -82,8 +82,8 @@ pub fn before_run(assets_overridden: bool, replay: bool) -> Result<bool> {
     update::on_next_release(first_run::prepare_next_release);
     update::check_in_background(&layout);
 
-    // An update helper waiting on this start must not mistake a long asset download, or a
-    // player answering the ownership gate, for a hang. Supplied carriers skip only preparation.
+    // An update helper waiting on this start must not mistake a long asset download for a hang.
+    // Supplied carriers skip only preparation.
     let outcome = update::while_preparing(
         &layout,
         &first_run::progress_file(&layout),

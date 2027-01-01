@@ -1,10 +1,10 @@
 //! First-run preparation of the game resources, which installers never ship.
 //!
-//! Runs before the game window: the ownership gate on every launch, then, when needed, consent,
-//! the pinned sample pack and the optional Java font. Android also prepares local worlds.
+//! Runs before the game window: when needed, consent, the pinned sample pack and the optional Java
+//! font. Android also prepares local worlds.
 //! A setup window in a child process shows desktop setup;
-//! without one, native dialogs do. Android's setup activity draws setup, gate included, on its
-//! startup screen. The iOS app draws setup with UIKit and links the compiler.
+//! without one, native dialogs do. Android's setup activity draws setup on its startup screen.
+//! The iOS app draws setup with UIKit and links the compiler.
 //! Progress is mirrored to `logs/first-run-status.json`.
 
 mod download;
@@ -63,18 +63,15 @@ pub fn ensure_prepared(layout: &InstallLayout) -> Result<Outcome> {
     ensure(layout, true)
 }
 
-/// Runs only the ownership gate, for launches that bring their own carriers.
+/// Starts the launcher without running packaged-resource preparation.
 pub fn ensure_owned(layout: &InstallLayout) -> Result<Outcome> {
     ensure(layout, false)
 }
 
 fn ensure(layout: &InstallLayout, prepare: bool) -> Result<Outcome> {
-    // This launch's one probe of the device decides whether to ask.
-    let local = launcher_host::ownership::probe_local();
-    let verify = layout.is_installed() && !ownership::open_without_asking(layout, local);
     let promoted = prepare && next::promote(layout);
     let plan = window::Plan {
-        verify,
+        verify: false,
         prepare: prepare && needs_preparation(layout),
     };
     if !plan.verify && !plan.prepare {
@@ -85,14 +82,8 @@ fn ensure(layout: &InstallLayout, prepare: bool) -> Result<Outcome> {
         });
     }
     if cfg!(any(target_os = "android", target_os = "ios")) {
-        // Both hosts run the gate and preparation before the game starts; a game that Android
-        // restored after the process ended can only point back to them.
-        if plan.verify {
-            bail!(
-                "{}",
-                ownership::restored_refusal(ownership::local_refusal(local), local.sources())
-            );
-        }
+        // Both hosts run preparation before the game starts; a game that Android restored after
+        // the process ends can only point back to them.
         bail!("setup is incomplete; close and reopen the app to finish setup");
     }
     // An earlier run's report must not describe this one.
