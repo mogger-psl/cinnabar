@@ -1,28 +1,19 @@
 //! Android's local-install probe: `PackageManager` reads for the decision in
 //! [`launcher::ownership::android`].
 
-use std::sync::{Once, OnceLock};
+use std::sync::OnceLock;
 
 use jni::{
     JNIEnv, JavaVM,
-    objects::{GlobalRef, JByteArray, JObject, JObjectArray, JString},
+    objects::{GlobalRef, JObject},
 };
 use launcher::ownership::{
     LocalProbe,
-    android::{self as policy, InstallSource, Packages, ReadFailed},
+    android::{self as policy, Packages, ReadFailed},
 };
-use sha2::{Digest, Sha256};
-
-/// `PackageManager.CERT_INPUT_SHA256`.
-const CERT_INPUT_SHA256: i32 = 1;
-/// `PackageManager.GET_SIGNATURES`.
-const GET_SIGNATURES: i32 = 0x40;
 /// `PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS`, so a package disabled until used still
 /// reads as installed.
 const MATCH_DISABLED_UNTIL_USED: i32 = 0x8000;
-/// `PackageManager.COMPONENT_ENABLED_STATE_DISABLED`, `_DISABLED_USER` and
-/// `_DISABLED_UNTIL_USED`.
-const DISABLED_STATES: [i32; 3] = [2, 3, 4];
 /// Local references one probe creates, with room to spare.
 const LOCAL_FRAME: i32 = 32;
 
@@ -48,38 +39,22 @@ pub fn use_context(env: &mut JNIEnv<'_>, context: &JObject<'_>) -> jni::errors::
     Ok(())
 }
 
-/// Probes Play and the game once on the calling thread, uncached, logging the result, and the
-/// first time Play's state removes the source, why. A probe that cannot reach `PackageManager`
-/// at all is unreadable too.
+/// Checks whether the Minecraft package is installed on the calling thread, uncached.
+/// Google Play and the package's installer are not queried.
 pub(super) fn probe() -> LocalProbe {
-    static UNAVAILABLE_LOGGED: Once = Once::new();
-    // A closure, since the generic policy function names no single `Jni` lifetime.
     let probe = with_packages(|packages: &mut Jni<'_, '_>| policy::probe(packages)).unwrap_or_else(
         |error| {
-            tracing::warn!(%error, "ownership probe failed");
+            tracing::warn!(%error, "Minecraft package probe failed");
             policy::Probe {
-                play: policy::PlayState::Unreadable,
-                install: Some(policy::Install::Unreadable),
+                install: policy::Install::Unreadable,
             }
         },
     );
-    if !probe.play.keeps_source() {
-        UNAVAILABLE_LOGGED.call_once(|| {
-            tracing::info!(
-                source = "local_install",
-                play = probe.play.reason(),
-                "ownership source unavailable; gate off on this device"
-            );
-        });
-    }
-    if let Some(install) = probe.install {
-        tracing::info!(
-            source = "local_install",
-            play = probe.play.reason(),
-            result = install.reason(),
-            "ownership probed"
-        );
-    }
+    tracing::info!(
+        source = "local_install",
+        result = probe.install.reason(),
+        "Minecraft package probed"
+    );
     probe.local()
 }
 
@@ -181,109 +156,6 @@ impl Packages for Jni<'_, '_> {
             Err(_) => Err(ReadFailed),
         }
     }
-
-    fn enabled(&mut self, package: &str) -> Result<bool, ReadFailed> {
-        self.read(|env, manager| {
-            let name = env.new_string(package)?;
-            let info = env
-                .call_method(
-                    manager,
-                    "getApplicationInfo",
-                    "(Ljava/lang/String;I)Landroid/content/pm/ApplicationInfo;",
-                    &[(&name).into(), MATCH_DISABLED_UNTIL_USED.into()],
-                )?
-                .l()?;
-            let enabled = env.get_field(&info, "enabled", "Z")?.z()?;
-            let setting = env
-                .call_method(
-                    manager,
-                    "getApplicationEnabledSetting",
-                    "(Ljava/lang/String;)I",
-                    &[(&name).into()],
-                )?
-                .i()?;
-            Ok(enabled && !DISABLED_STATES.contains(&setting))
-        })
-    }
-
-    fn has_signing_certificate(
-        &mut self,
-        package: &str,
-        sha256: &[u8; 32],
-    ) -> Result<bool, ReadFailed> {
-        self.read(|env, manager| {
-            let name = env.new_string(package)?;
-            let digest = env.byte_array_from_slice(sha256)?;
-            env.call_method(
-                manager,
-                "hasSigningCertificate",
-                "(Ljava/lang/String;[BI)Z",
-                &[(&name).into(), (&digest).into(), CERT_INPUT_SHA256.into()],
-            )?
-            .z()
-        })
-    }
-
-    fn signature_digests(&mut self, package: &str) -> Result<Vec<[u8; 32]>, ReadFailed> {
-        self.read(|env, manager| {
-            let info = package_info(
-                env,
-                manager,
-                package,
-                GET_SIGNATURES | MATCH_DISABLED_UNTIL_USED,
-            )?;
-            let signatures = env
-                .get_field(&info, "signatures", "[Landroid/content/pm/Signature;")?
-                .l()?;
-            if signatures.is_null() {
-                return Ok(Vec::new());
-            }
-            let signatures = JObjectArray::from(signatures);
-            let mut digests = Vec::new();
-            for index in 0..env.get_array_length(&signatures)? {
-                let signature = env.get_object_array_element(&signatures, index)?;
-                let bytes = env
-                    .call_method(&signature, "toByteArray", "()[B", &[])?
-                    .l()?;
-                let bytes = env.convert_byte_array(JByteArray::from(bytes))?;
-                digests.push(Sha256::digest(&bytes).into());
-            }
-            Ok(digests)
-        })
-    }
-
-    fn install_source(&mut self, package: &str) -> Result<InstallSource, ReadFailed> {
-        self.read(|env, manager| {
-            let name = env.new_string(package)?;
-            let info = env
-                .call_method(
-                    manager,
-                    "getInstallSourceInfo",
-                    "(Ljava/lang/String;)Landroid/content/pm/InstallSourceInfo;",
-                    &[(&name).into()],
-                )?
-                .l()?;
-            Ok(InstallSource {
-                installing: string_call(env, &info, "getInstallingPackageName")?,
-                initiating: string_call(env, &info, "getInitiatingPackageName")?,
-            })
-        })
-    }
-
-    fn installer(&mut self, package: &str) -> Result<Option<String>, ReadFailed> {
-        self.read(|env, manager| {
-            let name = env.new_string(package)?;
-            let installer = env
-                .call_method(
-                    manager,
-                    "getInstallerPackageName",
-                    "(Ljava/lang/String;)Ljava/lang/String;",
-                    &[(&name).into()],
-                )?
-                .l()?;
-            optional_string(env, installer)
-        })
-    }
 }
 
 /// `getPackageInfo(package, flags)`; throws `NameNotFoundException` when not installed for this
@@ -302,27 +174,4 @@ fn package_info<'local>(
         &[(&name).into(), flags.into()],
     )?
     .l()
-}
-
-/// Calls a no-argument `String` getter on `info`.
-fn string_call(
-    env: &mut JNIEnv<'_>,
-    info: &JObject<'_>,
-    getter: &str,
-) -> jni::errors::Result<Option<String>> {
-    let value = env
-        .call_method(info, getter, "()Ljava/lang/String;", &[])?
-        .l()?;
-    optional_string(env, value)
-}
-
-/// A Java string that may be null.
-fn optional_string(
-    env: &mut JNIEnv<'_>,
-    value: JObject<'_>,
-) -> jni::errors::Result<Option<String>> {
-    if value.is_null() {
-        return Ok(None);
-    }
-    Ok(Some(env.get_string(&JString::from(value))?.into()))
 }

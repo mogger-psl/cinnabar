@@ -108,7 +108,7 @@ fn atlas_os() -> bool {
     .any(|value| policy::is_atlas_os_marker(&value))
 }
 
-/// One look at this device's Google Play and, where Play keeps the source, its Minecraft install.
+/// One look at whether the full Minecraft package is installed.
 #[cfg(target_os = "android")]
 #[must_use]
 pub fn probe_local() -> LocalProbe {

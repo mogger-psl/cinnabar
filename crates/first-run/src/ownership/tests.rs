@@ -227,8 +227,6 @@ impl GateHost for Host {
     }
 }
 
-const PLAY: &str = launcher::ownership::android::STORE;
-
 fn answers(button: &Button) -> bool {
     button.open.is_none() && !button.quit
 }
@@ -241,7 +239,7 @@ fn hosted(available: Sources, host: &mut Host, checks: &[Answer]) -> (bool, Vec<
         if sign_in {
             on_code("https://login.example.test/device", "ABCD-1234");
         }
-        checked(remaining.pop().unwrap(), available, Some(PLAY))
+        checked(remaining.pop().unwrap(), available, None)
     });
     (owned, sign_ins)
 }
@@ -258,7 +256,7 @@ fn a_host_plays_without_prompts_once_a_check_passes() {
 }
 
 #[test]
-fn a_missing_android_install_offers_the_store_listing_then_checks_again() {
+fn a_missing_android_install_offers_the_web_listing_then_checks_again() {
     let mut host = Host {
         presses: 1,
         ..Host::default()
@@ -271,15 +269,10 @@ fn a_missing_android_install_offers_the_store_listing_then_checks_again() {
     let refusal = &host.asked[0];
     let listing = Some(launcher::ownership::android::STORE_LISTING.to_owned());
     let get = refusal.buttons.iter().find(|button| button.open == listing);
-    assert_eq!(get.and_then(|button| button.app.as_deref()), Some(PLAY));
-    assert_eq!(
-        refusal
-            .buttons
-            .iter()
-            .filter(|button| button.app.is_some())
-            .count(),
-        1,
-        "only Get Minecraft goes to the store app"
+    assert_eq!(get.and_then(|button| button.app.as_deref()), None);
+    assert!(
+        refusal.buttons.iter().all(|button| button.app.is_none()),
+        "the link opens through the system browser instead of requiring Play Store"
     );
     assert!(refusal.buttons.iter().any(|button| button.quit));
     assert_eq!(

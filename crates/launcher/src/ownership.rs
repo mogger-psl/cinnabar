@@ -1,5 +1,5 @@
-//! Whether this install may start: proof that the player owns Minecraft, from any source the
-//! platform offers, and the cached pass that keeps account proof usable offline.
+//! Whether this install may start: local evidence that Minecraft is present, or an account proof
+//! where the platform offers one, plus the cached pass that keeps account proof usable offline.
 
 use std::{
     fs::File,
@@ -36,13 +36,13 @@ pub const REVOKE_AFTER_SECS: u64 = 24 * 60 * 60;
 /// How far the clock may step back (time sync, time zones) before it forces a check.
 const CLOCK_SLACK_SECS: u64 = 10 * 60;
 
-/// A store whose install on this device proves ownership; best-effort, since an install shows
-/// the game is present, not that its license is current.
+/// A platform-local install source that can show the game is present; this is best-effort and
+/// does not establish whether a store license is current.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Store {
     /// Minecraft for Windows from the Microsoft Store or the Xbox app.
     Microsoft,
-    /// [`android::PACKAGE`] from Google Play.
+    /// The full [`android::PACKAGE`], regardless of its installer.
     Android,
 }
 
@@ -59,9 +59,8 @@ impl Store {
     }
 }
 
-/// The store install this platform can look for, where the store can vouch for installs on the
-/// device. The host's probe must match it, which `launcher_host::ownership` asserts at compile
-/// time.
+/// The local game-install source this platform can inspect. The host's probe must match it,
+/// which `launcher_host::ownership` asserts at compile time.
 pub const LOCAL_STORE: Option<Store> = if cfg!(windows) {
     Some(Store::Microsoft)
 } else if cfg!(target_os = "android") {
@@ -70,18 +69,18 @@ pub const LOCAL_STORE: Option<Store> = if cfg!(windows) {
     None
 };
 
-/// One look at this device's store install, which every gate decision of that check comes from.
+/// One look at this device's local Minecraft install, which every gate decision comes from.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LocalProbe {
-    /// Whether the platform's store can vouch for installs here; only a clean answer that it
-    /// can't clears this.
+    /// Whether the platform-local install probe is usable; only a clean answer that it cannot
+    /// run clears the local source.
     pub store_usable: bool,
     pub install: LocalInstall,
     /// The app that opens "Get Minecraft" first, once the probe found it genuine.
     pub store_app: Option<&'static str>,
 }
 
-/// What a probe found of the game's store install.
+/// What a probe found of the game's local install.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LocalInstall {
     Found,
@@ -131,14 +130,14 @@ pub fn is_atlas_os_marker(value: &str) -> bool {
 /// The proof sources this build offers on this platform.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Sources {
-    /// The store install that can prove ownership here.
+    /// The local install source this build can inspect.
     pub local_install: Option<Store>,
     /// A Microsoft account signed in through Cinnabar's app.
     pub account: bool,
 }
 
 impl Sources {
-    /// This build's sources, given the store install the platform can look for.
+    /// This build's sources, given the local install source the platform can inspect.
     #[must_use]
     pub const fn for_build(local_install: Option<Store>) -> Self {
         Self {
@@ -168,8 +167,8 @@ impl Sources {
         }
     }
 
-    /// These sources without the store install when `store_usable` says the store cannot vouch
-    /// for installs on this device, which leaves the gate off where nothing else can pass it.
+    /// These sources without the local install source when `store_usable` says the platform
+    /// cannot inspect it, which leaves the gate off where nothing else can pass it.
     #[must_use]
     pub const fn with_store_usable(self, store_usable: bool) -> Self {
         Self {
@@ -183,11 +182,10 @@ impl Sources {
     }
 }
 
-/// This build's sources on this device; `store_usable` is the host's probe of whether
-/// [`LOCAL_STORE`] can vouch for installs here. iOS starts without the first-run gate, so it
-/// offers none yet. Android's game activity can start without its setup activity, as when
-/// restored after the process ends, so it offers no account source until it can ask for a
-/// sign-in there.
+/// This build's sources on this device; `store_usable` is the host's probe of whether the
+/// local install source can be inspected. iOS starts without the first-run gate, so it offers none
+/// yet. Android checks the installed Minecraft package locally and does not offer an account
+/// source, including when the game activity is restored after the process ends.
 #[must_use]
 pub const fn sources(store_usable: bool) -> Sources {
     let platform = if cfg!(target_os = "ios") {

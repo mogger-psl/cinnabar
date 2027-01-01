@@ -298,15 +298,15 @@ closes_when = "The marker cannot be forged locally."
 id = "platform-android-ownership-account"
 kind = "defect"
 paths = ["crates/launcher/src/ownership.rs", "crates/first-run/src/lib.rs", "packaging/android/client/src/android/bootstrap.rs"]
-summary = "Android disables account proof because a restored game can skip setup and cannot prompt for sign-in, leaving no gate when Google Play is unavailable."
-closes_when = "Both fresh and restored launches can verify account ownership or prompt for sign-in without Google Play."
+summary = "Android has no Microsoft-account proof on restored launches; local proof now depends only on the installed Minecraft package, not Google Play."
+closes_when = "Android can prompt for Microsoft-account proof from both fresh and restored launches when Minecraft is not installed locally."
 
 [[gap]]
 id = "platform-android-ownership"
 kind = "defect"
 paths = ["crates/launcher/src/ownership/android.rs"]
-summary = "Amazon copies fail, old adb installs can pass and some carried-over Play installs fail."
-closes_when = "Each install type gets the right answer."
+summary = "The ownership check previously required Mojang's signer and a Google Play install source."
+closes_when = "The full Minecraft package is accepted regardless of installer or signing certificate."
 
 [[gap]]
 id = "platform-ownership-acceptance"
