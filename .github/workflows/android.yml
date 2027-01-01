@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 120
     env:
       # Parallel codegen without LTO keeps this build affordable; releases use `release`.
-      CINNABAR_ANDROID_PROFILE: play
+      CINNABAR_ANDROID_PROFILE: dev
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v6
