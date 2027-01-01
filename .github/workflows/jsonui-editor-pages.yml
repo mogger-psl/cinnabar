@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pages: read
+      pages: write
       # Replacing this job's cache entry.
       actions: write
     env:
@@ -77,6 +77,8 @@ jobs:
       - name: Fail on any file outside the editor's own set
         run: bash tools/jsonui-editor/check-site.sh _site
       - uses: actions/configure-pages@v6
+        with:
+          enablement: true
       # Keep the Pages tar payload, including .nojekyll, with the current uploader.
       - name: Archive the Pages site
         run: |
